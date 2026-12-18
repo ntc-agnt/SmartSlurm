@@ -52,10 +52,19 @@ They override anything above when they conflict.
 - **Always pull before you push.** ld32 pushes to `master` on their own cadence,
   so any branch we build on can be stale. `git fetch` + rebase/merge the latest
   base **before** every push to avoid clobbering or diverging from their changes.
-- **Priority is resource efficiency, not UI/UX.** Stop investing effort in
-  interface/experience polish. Direct work toward improving SmartSlurm's resource
-  efficiency (estimation accuracy, allocation tightness, wasted-reservation
-  reduction).
+- **UI/UX work is now in scope (ld32 approved).** Interface and experience
+  issues — clearer prompts and menus, output formatting, diagnostics, error
+  messages — may be worked on and merged; this is no longer only
+  resource-efficiency work. Resource efficiency (estimation accuracy, allocation
+  tightness, wasted-reservation reduction) remains a priority, but it is not the
+  only permitted area.
+- **The quality bar is the same for every change, UI included.** A cosmetic or
+  interface change is still code: it must clear the full merge gate above — the
+  whole suite green, tests that cover the change, and, for anything touching a
+  production tool (`bin/`) or a shared harness mechanism, an adversary pass.
+  Preserve any behavior other code or tests depend on (exit codes, marker files,
+  stdout/stderr contracts, non-interactive paths). There is no "it's just UI"
+  shortcut to merge.
 
 ### Current program state
 
