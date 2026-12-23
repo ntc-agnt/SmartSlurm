@@ -1,0 +1,12 @@
+{
+  "name": "development-sandbox-marketplace",
+  "description": "Off-cluster SmartSlurm tooling: the development_sandbox (aka slurmless) Slurm-free test harness and the Migration Assistant skill for building/porting pipelines onto runAsPipeline. Root-level pointer so `/plugin marketplace add ntc-agnt/SmartSlurm` resolves the plugin that ships in the development_sandbox/ subdirectory.",
+  "owner": { "name": "ntc-agnt" },
+  "plugins": [
+    {
+      "name": "development-sandbox",
+      "source": "./development_sandbox",
+      "description": "Slurm-free SmartSlurm test harness + Migration Assistant skill (build a pipeline from loose scripts or port a hand-rolled SLURM workflow onto runAsPipeline, validated off-cluster). In-house alias: slurmless. The plugin manifest lives at development_sandbox/.claude-plugin/plugin.json; this entry's source points there from the repo root."
+    }
+  ]
+}

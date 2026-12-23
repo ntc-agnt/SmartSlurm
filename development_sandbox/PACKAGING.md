@@ -27,20 +27,49 @@ plugin is installable on claude.ai / Cowork as well as the CLI.
 
 ## Install
 
-The plugin ships inside SmartSlurm at `development_sandbox/`. A marketplace manifest in a repo
-subdirectory is **not** reachable by the `owner/repo` shorthand (verified against the
-plugin docs 2026-11-12), so add it from a local SmartSlurm checkout (2.1.275+):
+The plugin ships inside SmartSlurm at `development_sandbox/`. A marketplace manifest in a
+repo **subdirectory** is not reachable by the `owner/repo` shorthand (the shorthand
+reads a **root-level** `.claude-plugin/marketplace.json`), so there are two install
+paths.
+
+**Remote one-liner (needs the root-level pointer).** A root
+`.claude-plugin/marketplace.json` now exists at the SmartSlurm repo root; its one
+plugin entry has `source: "./development_sandbox"`, which resolves to the plugin root
+(`development_sandbox/`, the dir holding `.claude-plugin/plugin.json`). With that file on
+the repo's **default branch**, the shorthand works:
+
+```text
+/plugin marketplace add ntc-agnt/SmartSlurm
+/plugin install development-sandbox@development-sandbox-marketplace
+```
+
+> The shorthand reads the root marketplace.json from the repo's **default branch**
+> (`master`). While the root pointer is still only on a feature branch (ld32 owns
+> `master` and integrates), pin the branch: `/plugin marketplace add ntc-agnt/SmartSlurm#<branch>`.
+> A one-step form (Claude Code 2.1.275+ in-session / 2.1.292+ CLI) also works once the
+> pointer is on the default branch: `/plugin install development-sandbox --marketplace ntc-agnt/SmartSlurm`.
+
+**Local checkout (works today, no root pointer needed).** From a SmartSlurm checkout
+(2.1.275+):
 
 ```text
 /plugin marketplace add ./SmartSlurm/development_sandbox
 /plugin install development-sandbox@development-sandbox-marketplace
 ```
 
-Validate the manifest before publishing:
+Validate both manifests before publishing:
 
 ```bash
-claude plugin validate .            # add --strict in CI
+claude plugin validate ./SmartSlurm/development_sandbox   # the plugin
+claude plugin validate ./SmartSlurm                        # the root marketplace
 ```
+
+> **Scope / cloud caveat.** A user-scope install (`enabledPlugins` in
+> `~/.claude/settings.json`) makes the skills session-wide **on that machine** — they
+> fire in any repo as `/development-sandbox:<skill>`. But **cloud sessions
+> (claude.ai/code) do not load plugins enabled only in local user settings**; reaching
+> greenfield *cloud* sessions (where NTC agents run) needs an **org-level** enablement,
+> and that path should be confirmed to load in cloud before relying on it for R4.
 
 ## Two consumption modes, one source of truth
 
@@ -171,6 +200,16 @@ symlink — not a repackage.
 > `git-subdir` is a plugin-*entry* source, not a marketplace locator, and a marketplace
 > manifest in a subdirectory is **not** reachable by the `owner/repo` shorthand. So a
 > remote one-line install needs a **root-level `.claude-plugin/marketplace.json` in
-> SmartSlurm** (or an `extraKnownMarketplaces` settings entry). Until that exists,
-> install from a local checkout (see **Install** above). Setting up the remote path is
-> a distribution decision for the maintainers.
+> SmartSlurm** (or an `extraKnownMarketplaces` settings entry).
+>
+> **Update 2026-12-23 (re-verified against the current plugin docs):** that root-level
+> `.claude-plugin/marketplace.json` **now exists** at the SmartSlurm repo root (NTC-047
+> §2), with one entry `development-sandbox` whose `source` is `"./development_sandbox"`
+> (relative plugin `source` must start with `./` and resolves from the marketplace root
+> = the repo root). The remote shorthand (see **Install**) works once that file is on
+> the repo's **default branch** — ld32 owns `master` and integrates, so until then pin
+> the branch with `ntc-agnt/SmartSlurm#<branch>`. Alternative without a root file: a
+> plugin-entry `git-subdir` source (`{"source":"git-subdir","url":"ntc-agnt/SmartSlurm","path":"development_sandbox"}`)
+> sparse-checks-out only the subtree — but it still needs a *reachable* marketplace to
+> contain it, so the root pointer (or the local-checkout path) is still the entry point.
+> Putting the root marketplace.json on `master` is a distribution decision for ld32.

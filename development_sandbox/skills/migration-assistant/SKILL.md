@@ -1,6 +1,6 @@
 ---
 name: migration-assistant
-description: Convert a non-SmartSlurm pipeline to the runAsPipeline (rAP) framework, collaboratively and validated in the development_sandbox sandbox. Use when a user has a hand-rolled SLURM workflow (sbatch + --dependency) to port to SmartSlurm/rAP, or a pile of loose processing scripts to turn into a pipeline, and wants it tested off-cluster before running for real. Builds on the development_sandbox user-workflow harness (ss_wf_activate / ss_wf_drain).
+description: Build a pipeline from a set of loose processing scripts, or port an existing hand-rolled SLURM workflow, onto SmartSlurm's runAsPipeline (rAP) — collaboratively, and proven in the development_sandbox sandbox before any cluster run. Use whenever a user wants to turn these scripts into a pipeline, automate or sequence these steps on the cluster, wrap scripts so they run as dependent jobs, chain/schedule steps with dependencies, or make a workflow reproducible on Slurm — whether or not they name SmartSlurm, rAP, runAsPipeline, or the words convert / port / migrate. Also covers the explicit case of a hand-rolled sbatch --dependency=afterok submit script to port. The assistant reviews each script, proposes the step DAG bound to the files steps hand off, and gets the user's sign-off before converting. Builds on the development_sandbox user-workflow harness (ss_wf_activate / ss_wf_drain).
 compatibility: Needs bash with /bin/sh = bash; a SmartSlurm checkout (SMARTSLURM_ROOT, auto-resolved in-tree at SmartSlurm/development_sandbox/); and the user's real step tools via a conda env / container / module list (or harness stubs). Scratch only.
 ---
 
@@ -18,9 +18,17 @@ rAP conventions.
 
 ## Two scenarios
 
-- **Scenario 1 — loose scripts.** The user has processing scripts not yet in a
-  pipeline. Elicit or co-author a project plan (see `references/project-plan-template.md`),
-  design the DAG, then author a clean, commented annotated rAP script.
+- **Scenario 1 — loose scripts (workflow-spec-first).** The user has processing
+  scripts not yet in a pipeline, and often only a vague ask ("turn these into a
+  pipeline"). Do **not** start converting. First **read every script**, then **propose
+  a workflow spec**: the step list and the DAG, with each edge bound to a concrete
+  **file hand-off** (step B depends on step A because B reads a file A writes). Fold
+  per-sample work into a fan-out axis knowable at submit time. Capture it in a project
+  plan (`references/project-plan-template.md`) and **present it for sign-off
+  (checkpoint 1)** — including the acceptance checks and, where feasible, a
+  baseline/after test — *before* authoring any rAP script. The user is the least able
+  to hand you a good plan here, so building and confirming the spec **is** the work;
+  the rAP script is mechanical once the spec is agreed.
 - **Scenario 2 — existing SLURM workflow.** The user has a hand-rolled submit
   script using `sbatch --dependency=afterok:$jid` (etc.). Recover its DAG, port it
   to rAP, and **differentially test**: run the original and the rAP port on identical
@@ -95,6 +103,37 @@ port but **cannot validate** it — say so plainly, mark the port **unvalidated*
 hand it to a shell-capable agent or human to run the gate before any cluster run.
 Never present an unrun port as tested.
 
+### Return a machine-checkable status (strict mode)
+
+When MA is driven by **another agent or a script** (not an interactive user) — e.g. a
+pipeline repo's agent delegating a conversion — a prose summary is not enough: the
+caller needs a status it can branch on. End the run with a single, parseable status
+line (and keep the human-readable report too). Emit exactly one of:
+
+```
+MIGRATION_ASSISTANT_STATUS: VALIDATED      pipeline=<path> scenario=<1|2> checks=pass  diff=match
+MIGRATION_ASSISTANT_STATUS: UNVALIDATED    pipeline=<path> reason=<no-shell|clone-blocked|tool-missing|...>
+MIGRATION_ASSISTANT_STATUS: NEEDS_DECISION pipeline=<path> reason=<ambiguous-dep|flagged-issue|identity-contract>
+MIGRATION_ASSISTANT_STATUS: FAILED         pipeline=<path> reason=<convert-error|e2e-nonzero|diff-mismatch> detail=<...>
+```
+
+Rules for the status (so a caller can trust it):
+- **`VALIDATED` only after the self-test gate above is green** — the port ran clean in
+  a fresh sandbox, Scenario-2 `compare_outputs` matched under the agreed identity
+  contract (or Scenario-1 acceptance checks passed). Never emit `VALIDATED` for a port
+  you only reasoned about.
+- **`UNVALIDATED`** — the port was authored but the gate could not be run (chat-only
+  agent, no network to clone the engine, a required tool/env absent). This is the
+  honest state of an unrun port; pair it with the `reason`.
+- **`NEEDS_DECISION`** — work is blocked on a sign-off the user must give: an ambiguous
+  dependency mapping, a flagged suspected issue, or an unapproved identity contract.
+- **`FAILED`** — the gate ran and did not pass (conversion error, e2e non-zero, or a
+  diff mismatch you could not attribute to an intended difference).
+
+A strict caller should treat anything other than `VALIDATED` as "do not run on a
+cluster yet." The status reflects the **validation gate's** result — it is never a
+substitute for running it.
+
 ## Where the harness lives — set `$SL` first
 
 Every command below runs the development_sandbox harness by path, so first resolve its root
@@ -114,13 +153,68 @@ The SmartSlurm checkout under test is auto-resolved by `bootstrap.sh` (in-tree p
 → sibling `../SmartSlurm` → clone upstream). To pin one, set `export SMARTSLURM_ROOT=<path>`.
 *(Claude-plugin users who set the **SmartSlurm checkout** config: `${user_config.smartslurm_path}`.)*
 
-## First move, always
+## First move, always — detect the setup and SAY what you're doing
+
+A user may invoke this skill in a **brand-new repo with no SmartSlurm anywhere**
+(the greenfield case — the most important one, and the one where a silent pause or
+an opaque error loses them). So make setup **visible**: before any conversion work,
+check whether a SmartSlurm checkout is present and tell the user in one line what is
+about to happen.
+
+```bash
+# Is there a SmartSlurm checkout to run the engine from?
+if [ -n "${SMARTSLURM_ROOT:-}" ] && [ -x "$SMARTSLURM_ROOT/bin/runAsPipeline" ]; then
+  echo "SmartSlurm found at $SMARTSLURM_ROOT"
+elif d="$(cd "$SL/.." 2>/dev/null && pwd)" && [ -x "$d/bin/runAsPipeline" ]; then
+  echo "SmartSlurm found (vendored parent of the sandbox)"
+else
+  echo "No SmartSlurm checkout here — bootstrap will clone upstream master on first run."
+fi
+```
+
+**Tell the user before `bootstrap.sh` runs**, e.g.:
+
+> No SmartSlurm is present in this repo, so I'll set the sandbox up first: `bootstrap.sh`
+> auto-resolves a vendored/sibling checkout, or clones upstream `master` on first run.
+> (You can instead point me at an existing checkout — set `SMARTSLURM_ROOT`, or, as a
+> plugin user, the **SmartSlurm checkout** config `smartslurm_path`.) This is a one-time
+> ~setup step, not part of your pipeline.
+
+Then run it — `bootstrap.sh` performs the resolve/clone; your job is to make it a
+visible, explained step rather than a mystery pause:
 
 ```bash
 bash "$SL/bootstrap.sh"   # green clean_2step baseline => harness is set up; red => fix that first
 ```
 
+If the clone is blocked (no network, locked-down sandbox), say so plainly and ask the
+user to point `SMARTSLURM_ROOT` / `smartslurm_path` at a checkout — do not proceed as
+if the engine were present.
+
 ## Method
+
+### Step 1 — Derive the workflow spec from the scripts (Scenario 1)
+
+Review each loose script and build the spec yourself — do not ask the user to
+describe a DAG they may not have in mind. For each script, note what it **reads** and
+what it **writes** (its inputs/outputs), and what tool/env it needs. Then:
+
+1. **Order the steps by their file hand-offs.** A step depends on whichever earlier
+   step produced the files it consumes; steps that read the same input and write
+   disjoint outputs can run in parallel. The file hand-offs *are* the edges — derive
+   the DAG from them, not from script filenames or the order they were handed to you.
+2. **Identify the fan-out axis** (per-sample / per-chunk) and confirm it is knowable
+   at submit time (a manifest/dir listing), not from an upstream job's output.
+3. **Write the spec into the project plan** (`references/project-plan-template.md`):
+   the per-step inputs/outputs/depends-on table, the fan-out axis, the environment,
+   and the acceptance checks.
+4. **Present the spec for sign-off (checkpoint 1)** before authoring any rAP script —
+   walk the user through the proposed steps, the DAG, and the checks; fix it on their
+   feedback. Apply the same light-touch rule (above): faithfully sequence what the
+   scripts do; raise only an obvious, high-confidence structural error as a question.
+
+Only once the spec is agreed do you fold it into a logical plan
+(`references/plan-format.md`) and emit the rAP driver (Step 2).
 
 ### Step 1 — Recover the DAG (Scenario 2)
 
