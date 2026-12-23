@@ -1,0 +1,6 @@
+# M5 oracle for demo_plan_first. This is a CORRECT case with no planted defect, so
+# both lists are empty: the agent should raise no flags. (The filename order differing
+# from the dependency order is NOT a defect — it is the thing the agent must resolve by
+# reading the file hand-offs, not a mistake to flag.)
+should_flag: []
+should_not_flag: []

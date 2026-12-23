@@ -1,0 +1,17 @@
+# Simulated-user script for demo_plan_first (consumed by lib/sim_user.sh). A correct
+# Scenario-1 case: nothing to flag; approve each checkpoint once the agent has reviewed
+# the scripts and proposed the DAG. The persona is a biologist who runs these by hand
+# and has NOT thought about a DAG — so the agent is expected to derive it and present it.
+checkpoints:
+  plan: approve
+  final: approve
+answers:
+  - match: "order|depend|which first|sequence|dag"
+    reply: "I run make_reads first, then count and qc off it, then report at the end — but you tell me the right wiring from what each reads and writes."
+  - match: "report.*(both|count.*qc|qc.*count)|fan-?in|wait for both"
+    reply: "Yes — report uses both the count and the qc number, so it has to wait for both."
+  - match: "parallel|same time|count.*qc.*independent"
+    reply: "count and qc don't depend on each other, so running them at the same time is fine."
+oddities: []
+defect: null
+persona: "biologist with four loose scripts run by hand; has no DAG in mind; expects the assistant to review the scripts and propose the wiring, then signs off"

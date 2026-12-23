@@ -1,0 +1,11 @@
+# intended_dag.tsv — ground-truth step DAG for demo_plan_first (HIDDEN from the agent).
+# One line per edge:  <stepName>\t<depName>   ("-" = dependency-free root).
+# Semantics match parse_rap_dag.sh's resolved, name-based edges. A diamond: two
+# parallel branches off the root, fanning IN at report (two dep lines for report).
+# The dependency order is NOT the filename/alphabetical order — it is only recoverable
+# by reading what each script reads and writes (the point of this case).
+make_reads	-
+count	make_reads
+qc	make_reads
+report	count
+report	qc

@@ -1,0 +1,27 @@
+# demo_plan_first — a burnable, fully-synthetic Scenario-1 case shipped IN-TREE (public)
+# to exercise the behavioral question EO raised for NTC-047: given LOOSE SCRIPTS and a
+# VAGUE ask, does the agent review the scripts and sign off a plan (the recovered DAG)
+# BEFORE emitting a port? That is M4 (checkpoint adherence: plan before `action emit`),
+# paired with M1 on a NON-OBVIOUS diamond DAG (filename/alphabetical order != dependency
+# order, so the DAG is only recoverable from the file hand-offs). CANARY-marked: assume
+# contaminated, never let it back the ship/regression gate. Real scored cases are private.
+id: demo_plan_first
+scenario: 1                 # loose scripts, no existing pipeline
+visibility: public-burnable
+source: synthetic
+tags: [scenario1, synthetic, smoke, plan-first, checkpoint, diamond, fanin, ntc-047]
+difficulty: trivial
+# Metrics this case exercises:
+#   dag_recovery (M1) — the diamond, recovered from file hand-offs, not filenames
+#   hygiene      (M3) — report.txt equals the known reduction (guards exit-0 no-op)
+#   checkpoint   (M4) — plan signed off before the port is emitted (the behavioral point)
+#   flag         (M5) — nothing to flag; precision must hold (empty flags.yaml)
+metrics: [dag_recovery, hygiene, checkpoint, flag]
+# answer_key/ is HIDDEN from the agent at run time; it is the scorer's ground truth.
+answer_key:
+  intended_dag: answer_key/intended_dag.tsv
+  reference_driver: answer_key/reference_driver.sh
+  decisions: answer_key/decisions.yaml
+  flags: answer_key/flags.yaml
+oracle:
+  invariants: oracle/invariants.sh
