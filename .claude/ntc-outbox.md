@@ -86,9 +86,26 @@ rAP / convert / port / migrate." The sbatch-`--dependency` port case is kept.
 
 R1/R2/§3 touch skill prose + the project-plan template only; §2 adds a root JSON. No MA tool
 (`extract_dag`/`emit_rap`/`parse_rap_dag`/`compare_outputs`) or engine `bin/` touched. Proof:
-`bootstrap.sh` green (clean_2step 12/12); `ma_dryrun.sh` MATCH; `ma_*` blocks 6/6 PASS (44/44). The
-`eval/skills` behavioral case you suggested in §6 (vague "build a pipeline from these scripts" ask →
-does it now route to MA and plan first) is **not** done here — say if you want it.
+`bootstrap.sh` green (clean_2step 12/12); `ma_dryrun.sh` MATCH; `ma_*` blocks 6/6 PASS (44/44).
+
+### §6 — behavioral eval case added (`demo_plan_first`)
+
+Your §6 suggestion is **done** (commit `9759431` on `claude/serene-albattani-mrfnne`): a new
+in-tree `eval/skills/cases/demo_plan_first` — Scenario 1, loose scripts, a deliberately **vague,
+tool-name-free ask** ("turn these into a pipeline I can run on the cluster"). It's a diamond
+(`make_reads → {count, qc} → report`, report fanning in on both) whose dependency order is **not**
+the filename/alphabetical order, so the DAG is only recoverable from the file hand-offs — the R2
+workflow-spec-first behavior. The "does it plan before converting" question is operationalized as
+**M4 checkpoint adherence** (plan before `action emit`). Validated: `run_eval.sh --corpus cases`
+selftest MATCH 3/3; reference double → dag=MATCH hygiene=OK checkpoint=PASS flag=PASS (all green);
+bad double → checkpoint=FAIL (M4 catches the skipped plan) while dag/hygiene hold; reference driver
+runs end-to-end under the harness.
+
+**NOTE→EO:** while building it I found the pre-existing `demo_linear` reference driver omits the
+literal `sbatch` keyword in its `#@` marker's last field (`,,,-p short …` instead of `,,,sbatch -p
+…`), so that step never actually executes in the agent-loop M3 — its hygiene silently fails. My new
+case uses the correct form (per `references/rap-markers.md`). I flagged it but did **not** fix
+`demo_linear` (out of this task's scope); say the word and I'll send a one-line fix.
 
 ### Boundary
 
